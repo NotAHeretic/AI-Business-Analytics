@@ -1,0 +1,40 @@
+
+# Backend
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic-settings
+
+# Database
+sqlalchemy
+psycopg[binary]
+pgvector
+
+# AI and Agentic AI
+langchain
+langchain-openai
+langchain-text-splitters
+langgraph
+openai
+
+# PDF Processing
+pymupdf
+
+# Data Analytics
+pandas
+numpy
+scikit-learn
+
+# Cache
+redis
+
+# Frontend and Visualization
+streamlit
+plotly
+
+# Utilities
+python-dotenv
+httpx
+
+# Testing
+pytest
