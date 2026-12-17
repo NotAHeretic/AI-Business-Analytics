@@ -1,22 +1,11 @@
 
-import os
-
-from dotenv import load_dotenv
-from google import genai
+import re
 
 from backend.rag.retriever import search_documents
-
-load_dotenv()
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL")
+from backend.services.gemini_service import generate_response
 
 
 def answer_question(question, limit=5):
-    if not GEMINI_API_KEY or not GEMINI_MODEL:
-        raise ValueError("Gemini configuration missing from .env")
-
-    # Retrieve relevant document chunks.
     results = search_documents(question, limit)
 
     if not results:
@@ -25,7 +14,6 @@ def answer_question(question, limit=5):
             "sources": []
         }
 
-    # Build context from retrieved chunks.
     context_parts = []
     sources = []
 
@@ -45,34 +33,80 @@ def answer_question(question, limit=5):
     context = "\n\n---\n\n".join(context_parts)
 
     prompt = f"""
-You are a business intelligence assistant.
+You are an AI business intelligence assistant.
 
 Answer the user's question using only the provided document context.
 
-Rules:
-1. Do not invent facts or unsupported information.
-2. If the context does not contain the answer, clearly say so.
-3. Keep the answer clear and factual.
-4. Cite the source filename and page number for factual claims.
-5. Do not use outside knowledge.
+RULES:
 
-Document Context:
+1. Accuracy:
+   - Never invent facts, figures, or explanations.
+   - If the context does not contain sufficient information, say so.
+   - Do not use outside knowledge.
+
+2. Numerical questions:
+   - Preserve original units and reporting periods.
+   - Use exact figures from the document.
+   - Perform calculations only when the required figures are available.
+   - Clearly explain calculated values.
+
+3. Comparison questions:
+   - Identify the exact categories or metrics requested.
+   - Aggregate subcategories when supported by the context.
+   - Present comparisons in tables where appropriate.
+   - Calculate differences and ratios when supported.
+
+4. Business analysis:
+   - Distinguish reported facts from calculated results.
+   - Avoid unsupported recommendations.
+
+5. Sources:
+   - Cite factual claims using this exact format:
+     [Source: filename, Page: page_number]
+   - Multiple pages can be cited as:
+     [Source: filename, Page: 25, 38]
+   - Use only filenames and page numbers present in the context.
+   - Do not invent citations.
+
+DOCUMENT CONTEXT:
 {context}
 
-User Question:
+USER QUESTION:
 {question}
 
-Answer:
+ANSWER:
 """
 
-    client = genai.Client(api_key=GEMINI_API_KEY)
+    response_text = generate_response(prompt)
 
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt
+    # Extract citations, including multiple page numbers.
+    citations = re.findall(
+        r"\[Source:\s*(.*?),\s*Page:\s*([\d,\s]+)\]",
+        response_text,
+        re.IGNORECASE
     )
 
+    cited_pages = set()
+
+    for filename, page_numbers in citations:
+        for page in page_numbers.split(","):
+            page = page.strip()
+
+            if page.isdigit():
+                cited_pages.add((filename.strip(), int(page)))
+
+    # Keep matching citations and remove duplicate source pages.
+    relevant_sources = []
+    seen_sources = set()
+
+    for source in sources:
+        key = (source["filename"], source["page"])
+
+        if key in cited_pages and key not in seen_sources:
+            relevant_sources.append(source)
+            seen_sources.add(key)
+
     return {
-        "answer": response.text,
-        "sources": sources
+        "answer": response_text,
+        "sources": relevant_sources
     }
