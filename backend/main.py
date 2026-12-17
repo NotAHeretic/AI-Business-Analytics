@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from backend.api.chat import router as chat_router
+from backend.api.analytics import router as analytics_router
 
 app = FastAPI(
     title="AI-Business-Analytics",
@@ -8,6 +9,7 @@ app = FastAPI(
 )
 
 app.include_router(chat_router)
+app.include_router(analytics_router)
 
 
 @app.get("/")

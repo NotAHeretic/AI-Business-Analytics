@@ -1,0 +1,48 @@
+from fastapi import APIRouter
+
+from backend.services.analytics_service import (
+    get_total_sales,
+    get_sales_by_category,
+    get_sales_by_region,
+    get_monthly_sales,
+    get_sales_by_subcategory,
+    get_product_performance,
+    get_worst_performing_products
+)
+
+router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
+
+
+@router.get("/summary")
+def total_sales():
+    return get_total_sales()
+
+
+@router.get("/category")
+def sales_by_category():
+    return get_sales_by_category()
+
+
+@router.get("/region")
+def sales_by_region():
+    return get_sales_by_region()
+
+
+@router.get("/monthly")
+def monthly_sales():
+    return get_monthly_sales()
+
+
+@router.get("/subcategory")
+def sales_by_subcategory():
+    return get_sales_by_subcategory()
+
+
+@router.get("/top-products")
+def top_products():
+    return get_product_performance()
+
+
+@router.get("/worst-products")
+def worst_products():
+    return get_worst_performing_products()
