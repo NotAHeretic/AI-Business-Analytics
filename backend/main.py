@@ -1,11 +1,13 @@
-
 from fastapi import FastAPI
+from backend.api.chat import router as chat_router
 
 app = FastAPI(
     title="AI-Business-Analytics",
     description="AI-powered Business Analytics and Decision Support Platform",
     version="1.0.0"
 )
+
+app.include_router(chat_router)
 
 
 @app.get("/")
