@@ -1,7 +1,8 @@
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from backend.rag.answer_generator import answer_question
+from backend.agents.graph import business_graph
 
 router = APIRouter(prefix="/api", tags=["Chat"])
 
@@ -13,12 +14,22 @@ class ChatRequest(BaseModel):
 @router.post("/chat")
 def chat(request: ChatRequest):
     try:
-        result = answer_question(request.question)
+        initial_state = {
+            "question": request.question,
+            "route": None,
+            "answer": None,
+            "sources": [],
+            "analytics_data": None
+        }
+
+        result = business_graph.invoke(initial_state)
 
         return {
             "question": request.question,
+            "route": result["route"],
             "answer": result["answer"],
-            "sources": result["sources"]
+            "sources": result.get("sources", []),
+            "analytics_data": result.get("analytics_data")
         }
 
     except Exception as error:
