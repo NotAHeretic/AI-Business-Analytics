@@ -1,8 +1,12 @@
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.agents.graph import business_graph
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["Chat"])
 
@@ -32,8 +36,9 @@ def chat(request: ChatRequest):
             "analytics_data": result.get("analytics_data")
         }
 
-    except Exception as error:
+    except Exception:
+        logger.exception("Failed to process chat request")
         raise HTTPException(
             status_code=500,
             detail="Failed to process the question."
-        ) from error
+        )
