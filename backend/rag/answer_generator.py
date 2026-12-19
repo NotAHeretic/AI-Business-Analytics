@@ -6,15 +6,13 @@ from backend.services.gemini_service import generate_response
 
 
 CITATION_PATTERN = re.compile(
-    r"\[Source:\s*([^,\]]+),\s*Page:\s*([\d,\s]+)\]",
+    r"\[Source:\s*`?([^,\]]+?)`?,\s*Page:\s*([\d,\s]+)\]",
     re.IGNORECASE
 )
 
 
 def validate_citations(response_text, sources):
-    """
-    Keep only citations that match retrieved document pages.
-    """
+    """Keep only citations that match retrieved document pages."""
 
     allowed_sources = {
         (source["filename"], source["page"])
@@ -22,7 +20,7 @@ def validate_citations(response_text, sources):
     }
 
     def replace_citation(match):
-        filename = match.group(1).strip()
+        filename = match.group(1).strip().strip("`").strip()
 
         page_numbers = [
             int(page.strip())

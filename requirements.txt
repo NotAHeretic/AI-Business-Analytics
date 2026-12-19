@@ -9,6 +9,7 @@ pydantic-settings
 sqlalchemy
 psycopg[binary]
 pgvector
+sqlglot
 
 # AI and Agentic AI
 langchain
