@@ -5,6 +5,51 @@ from backend.rag.retriever import search_documents
 from backend.services.gemini_service import generate_response
 
 
+CITATION_PATTERN = re.compile(
+    r"\[Source:\s*([^,\]]+),\s*Page:\s*([\d,\s]+)\]",
+    re.IGNORECASE
+)
+
+
+def validate_citations(response_text, sources):
+    """
+    Keep only citations that match retrieved document pages.
+    """
+
+    allowed_sources = {
+        (source["filename"], source["page"])
+        for source in sources
+    }
+
+    def replace_citation(match):
+        filename = match.group(1).strip()
+
+        page_numbers = [
+            int(page.strip())
+            for page in match.group(2).split(",")
+            if page.strip().isdigit()
+        ]
+
+        valid_pages = []
+        seen_pages = set()
+
+        for page in page_numbers:
+            key = (filename, page)
+
+            if key in allowed_sources and page not in seen_pages:
+                valid_pages.append(page)
+                seen_pages.add(page)
+
+        if not valid_pages:
+            return ""
+
+        pages = ", ".join(str(page) for page in valid_pages)
+
+        return f"[Source: {filename}, Page: {pages}]"
+
+    return CITATION_PATTERN.sub(replace_citation, response_text)
+
+
 def answer_question(question, limit=5):
     results = search_documents(question, limit)
 
@@ -63,8 +108,6 @@ RULES:
 5. Sources:
    - Cite factual claims using this exact format:
      [Source: filename, Page: page_number]
-   - Multiple pages can be cited as:
-     [Source: filename, Page: 25, 38]
    - Use only filenames and page numbers present in the context.
    - Do not invent citations.
 
@@ -79,34 +122,12 @@ ANSWER:
 
     response_text = generate_response(prompt)
 
-    # Extract citations, including multiple page numbers.
-    citations = re.findall(
-        r"\[Source:\s*(.*?),\s*Page:\s*([\d,\s]+)\]",
+    validated_answer = validate_citations(
         response_text,
-        re.IGNORECASE
+        sources
     )
 
-    cited_pages = set()
-
-    for filename, page_numbers in citations:
-        for page in page_numbers.split(","):
-            page = page.strip()
-
-            if page.isdigit():
-                cited_pages.add((filename.strip(), int(page)))
-
-    # Keep matching citations and remove duplicate source pages.
-    relevant_sources = []
-    seen_sources = set()
-
-    for source in sources:
-        key = (source["filename"], source["page"])
-
-        if key in cited_pages and key not in seen_sources:
-            relevant_sources.append(source)
-            seen_sources.add(key)
-
     return {
-        "answer": response_text,
-        "sources": relevant_sources
+        "answer": validated_answer,
+        "sources": sources
     }

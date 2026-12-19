@@ -1,8 +1,11 @@
 
 import requests
 import streamlit as st
+import plotly.express as px
+import pandas as pd
 
-API_URL = "http://127.0.0.1:8000/api/chat"
+API_BASE_URL = "http://127.0.0.1:8000/api"
+REQUEST_TIMEOUT = 60
 
 st.set_page_config(
     page_title="AI Business Analytics",
@@ -10,109 +13,375 @@ st.set_page_config(
     layout="wide"
 )
 
-st.title("AI Business Analytics")
-st.caption("AI-powered Business Intelligence and Decision Support")
 
-# Initialize chat history
+# --------------------------------------------------
+# API HELPERS
+# --------------------------------------------------
+
+def fetch_analytics(endpoint):
+    try:
+        response = requests.get(
+            f"{API_BASE_URL}/analytics/{endpoint}",
+            timeout=REQUEST_TIMEOUT
+        )
+        response.raise_for_status()
+        return response.json()
+
+    except requests.exceptions.RequestException as error:
+        st.error(f"Could not load {endpoint} analytics: {error}")
+        return None
+
+
+def to_dataframe(data):
+    if isinstance(data, list):
+        return pd.DataFrame(data)
+
+    if isinstance(data, dict):
+        if isinstance(data.get("data"), list):
+            return pd.DataFrame(data["data"])
+
+        return pd.DataFrame([data])
+
+    return pd.DataFrame()
+
+
+def format_currency(value):
+    return f"${value:,.2f}"
+
+
+def render_answer(answer):
+    """Render AI responses without breaking currency formatting."""
+    st.markdown(answer.replace("$", r"\$"))
+
+
+# --------------------------------------------------
+# SESSION STATE
+# --------------------------------------------------
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Sidebar
+
+# --------------------------------------------------
+# SIDEBAR
+# --------------------------------------------------
+
 with st.sidebar:
-    st.header("About")
-    st.write(
-        "Ask questions about business sales data "
-        "and uploaded business documents."
+    st.title("InsightIQ")
+    st.caption("AI Business Intelligence Platform")
+
+    st.divider()
+
+    page = st.radio(
+        "Navigation",
+        ["Dashboard", "AI Assistant"]
     )
 
     st.divider()
+
+    st.caption("Powered by FastAPI, LangGraph and Gemini")
+
+
+# --------------------------------------------------
+# DASHBOARD
+# --------------------------------------------------
+
+if page == "Dashboard":
+
+    st.title("Business Overview")
+    st.caption("Sales and profitability analysis")
+
+    with st.spinner("Loading business analytics..."):
+
+        summary_data = fetch_analytics("summary")
+        category_data = fetch_analytics("category")
+        region_data = fetch_analytics("region")
+        monthly_data = fetch_analytics("monthly")
+        subcategory_data = fetch_analytics("subcategory")
+        top_products_data = fetch_analytics("top-products")
+        worst_products_data = fetch_analytics("worst-products")
+
+    if summary_data is None:
+        st.error("Dashboard could not load. Check the FastAPI backend.")
+        st.stop()
+
+    if "data" in summary_data and isinstance(summary_data["data"], dict):
+        summary = summary_data["data"]
+    else:
+        summary = summary_data
+
+    total_sales = summary.get("total_sales", 0)
+    total_profit = summary.get("total_profit", 0)
+    total_orders = summary.get("total_orders", 0)
+    total_quantity = summary.get("total_quantity", 0)
+
+    # KPI CARDS
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric("Total Sales", format_currency(total_sales))
+    col2.metric("Total Profit", format_currency(total_profit))
+    col3.metric("Total Orders", f"{total_orders:,}")
+    col4.metric("Units Sold", f"{total_quantity:,}")
+
+    st.divider()
+
+    # CATEGORY AND REGION
+
+    col1, col2 = st.columns(2)
+
+    category_df = to_dataframe(category_data)
+    region_df = to_dataframe(region_data)
+
+    with col1:
+        st.subheader("Sales by Category")
+
+        if not category_df.empty:
+            fig = px.bar(
+                category_df,
+                x="category",
+                y="total_sales",
+                color="category",
+                title="Category Revenue",
+                labels={
+                    "category": "Category",
+                    "total_sales": "Sales"
+                }
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("Category data unavailable.")
+
+    with col2:
+        st.subheader("Sales by Region")
+
+        if not region_df.empty:
+            fig = px.bar(
+                region_df,
+                x="region",
+                y="total_sales",
+                color="region",
+                title="Regional Revenue",
+                labels={
+                    "region": "Region",
+                    "total_sales": "Sales"
+                }
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("Regional data unavailable.")
+
+    st.divider()
+
+    # MONTHLY SALES TREND
+
+    st.subheader("Monthly Sales Trend")
+
+    monthly_df = to_dataframe(monthly_data)
+
+    if not monthly_df.empty:
+        monthly_df["month"] = pd.to_datetime(monthly_df["month"])
+
+        fig = px.line(
+            monthly_df,
+            x="month",
+            y="total_sales",
+            markers=True,
+            title="Monthly Revenue",
+            labels={
+                "month": "Month",
+                "total_sales": "Sales"
+            }
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("Monthly sales data unavailable.")
+
+    st.divider()
+
+    # SUBCATEGORY PROFITABILITY
+
+    st.subheader("Subcategory Profitability")
+
+    subcategory_df = to_dataframe(subcategory_data)
+
+    if not subcategory_df.empty:
+        subcategory_df = subcategory_df.sort_values(
+            "total_profit",
+            ascending=True
+        )
+
+        fig = px.bar(
+            subcategory_df,
+            x="total_profit",
+            y="sub_category",
+            color="total_profit",
+            orientation="h",
+            color_continuous_scale="RdYlGn",
+            title="Profit and Loss by Subcategory",
+            labels={
+                "total_profit": "Profit",
+                "sub_category": "Subcategory"
+            }
+        )
+
+        fig.add_vline(x=0, line_dash="dash")
+
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("Subcategory data unavailable.")
+
+    st.divider()
+
+    # PRODUCT PERFORMANCE
+
+    col1, col2 = st.columns(2)
+
+    top_df = to_dataframe(top_products_data)
+    worst_df = to_dataframe(worst_products_data)
+
+    with col1:
+        st.subheader("Top Performing Products")
+
+        if not top_df.empty:
+            st.dataframe(
+                top_df,
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.info("Top product data unavailable.")
+
+    with col2:
+        st.subheader("Worst Performing Products")
+
+        if not worst_df.empty:
+            st.dataframe(
+                worst_df,
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.info("Worst product data unavailable.")
+
+
+# --------------------------------------------------
+# AI ASSISTANT
+# --------------------------------------------------
+
+elif page == "AI Assistant":
+
+    st.title("AI Business Assistant")
+
+    st.caption(
+        "Ask questions about sales, profitability and business documents."
+    )
 
     if st.button("Clear conversation"):
         st.session_state.messages = []
         st.rerun()
 
-# Display previous messages
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+    # DISPLAY CONVERSATION HISTORY
 
-        if message["role"] == "assistant":
-            if message.get("route"):
-                st.caption(f"Agent route: {message['route'].upper()}")
+    for message in st.session_state.messages:
 
-            if message.get("sources"):
-                with st.expander("Document sources"):
-                    for source in message["sources"]:
-                        st.write(
-                            f"**{source['filename']}** — "
-                            f"Page {source['page']}"
-                        )
+        with st.chat_message(message["role"]):
+            if message["role"] == "assistant":
+                render_answer(message["content"])
+            else:
+                st.markdown(message["content"])
 
-            if message.get("analytics_data"):
-                with st.expander("Analytics data"):
-                    st.json(message["analytics_data"])
+            if message["role"] == "assistant":
 
-# Chat input
-question = st.chat_input("Ask a business question...")
+                if message.get("route"):
+                    st.caption(
+                        f"Agent route: {message['route'].upper()}"
+                    )
 
-if question:
-    st.session_state.messages.append({
-        "role": "user",
-        "content": question
-    })
-
-    with st.chat_message("user"):
-        st.markdown(question)
-
-    with st.chat_message("assistant"):
-        with st.spinner("Analyzing your question..."):
-            try:
-                response = requests.post(
-                    API_URL,
-                    json={"question": question},
-                    timeout=120
-                )
-
-                response.raise_for_status()
-                result = response.json()
-
-                answer = result.get("answer", "No answer returned.")
-
-                st.markdown(answer)
-
-                route = result.get("route")
-                if route:
-                    st.caption(f"Agent route: {route.upper()}")
-
-                sources = result.get("sources", [])
-                if sources:
-                    with st.expander("Document sources"):
-                        for source in sources:
+                if message.get("sources"):
+                    with st.expander("Document Sources"):
+                        for source in message["sources"]:
                             st.write(
-                                f"**{source['filename']}** — "
-                                f"Page {source['page']}"
+                                f"**{source['filename']}** "
+                                f"— Page {source['page']}"
                             )
 
-                analytics_data = result.get("analytics_data")
-                if analytics_data:
-                    with st.expander("Analytics data"):
-                        st.json(analytics_data)
+                if message.get("analytics_data"):
+                    with st.expander("Analytics Data"):
+                        st.json(message["analytics_data"])
 
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": answer,
-                    "route": route,
-                    "sources": sources,
-                    "analytics_data": analytics_data
-                })
+    # CHAT INPUT
 
-            except requests.exceptions.RequestException as error:
-                error_message = (
-                    "Could not connect to the backend. "
-                    "Make sure FastAPI is running."
-                )
-                st.error(error_message)
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": error_message
-                })
+    question = st.chat_input("Ask a business question...")
+
+    if question:
+
+        st.session_state.messages.append({
+            "role": "user",
+            "content": question
+        })
+
+        with st.chat_message("user"):
+            st.markdown(question)
+
+        with st.chat_message("assistant"):
+
+            with st.spinner("Analyzing your question..."):
+
+                try:
+                    response = requests.post(
+                        f"{API_BASE_URL}/chat",
+                        json={"question": question},
+                        timeout=120
+                    )
+
+                    response.raise_for_status()
+                    result = response.json()
+
+                    answer = result.get(
+                        "answer",
+                        "No answer returned."
+                    )
+
+                    route = result.get("route")
+                    sources = result.get("sources", [])
+                    analytics_data = result.get("analytics_data")
+
+                    render_answer(answer)
+
+                    if route:
+                        st.caption(f"Agent route: {route.upper()}")
+
+                    if sources:
+                        with st.expander("Document Sources"):
+                            for source in sources:
+                                st.write(
+                                    f"**{source['filename']}** "
+                                    f"— Page {source['page']}"
+                                )
+
+                    if analytics_data:
+                        with st.expander("Analytics Data"):
+                            st.json(analytics_data)
+
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": answer,
+                        "route": route,
+                        "sources": sources,
+                        "analytics_data": analytics_data
+                    })
+
+                except requests.exceptions.RequestException:
+                    error_message = (
+                        "Could not connect to the backend. "
+                        "Check whether FastAPI is running."
+                    )
+
+                    st.error(error_message)
+
+                    st.session_state.messages.append({
+                        "role": "assistant",
+                        "content": error_message
+                    })
