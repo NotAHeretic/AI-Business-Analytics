@@ -136,6 +136,7 @@ if page == "Dashboard":
         subcategory_data = fetch_analytics("subcategory")
         top_products_data = fetch_analytics("top-products")
         worst_products_data = fetch_analytics("worst-products")
+        anomalies_data = fetch_analytics("anomalies")
 
     if summary_data is None:
         st.error("Dashboard could not load. Check the FastAPI backend.")
@@ -236,6 +237,44 @@ if page == "Dashboard":
 
     st.divider()
 
+        # ANOMALY DETECTION
+
+    st.subheader("Detected Business Anomalies")
+
+    if anomalies_data and isinstance(anomalies_data, dict):
+
+        anomalies = anomalies_data.get("anomalies", [])
+
+        st.metric(
+            "Total Anomalies Detected",
+            anomalies_data.get("total_anomalies", 0)
+        )
+
+        if anomalies:
+            anomaly_df = pd.DataFrame(anomalies)
+
+            anomaly_df["metric"] = anomaly_df["metric"].replace({
+                "total_sales": "Total Sales",
+                "total_profit": "Total Profit"
+            })
+
+            anomaly_df["value"] = anomaly_df["value"].apply(
+                format_currency
+            )
+
+            st.dataframe(
+                anomaly_df,
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.success("No unusual monthly values detected.")
+
+    else:
+        st.info("Anomaly data unavailable.")
+
+    st.divider()
+    
     # SUBCATEGORY PROFITABILITY
 
     st.subheader("Subcategory Profitability")

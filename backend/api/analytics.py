@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-
+from backend.services.anomaly_service import detect_anomalies
 from backend.services.analytics_service import (
     get_total_sales,
     get_sales_by_category,
@@ -46,3 +46,8 @@ def top_products():
 @router.get("/worst-products")
 def worst_products():
     return get_worst_performing_products()
+
+
+@router.get("/anomalies")
+def monthly_anomalies():
+    return detect_anomalies()
