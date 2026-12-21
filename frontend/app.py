@@ -4,8 +4,11 @@ import streamlit as st
 import plotly.express as px
 import pandas as pd
 
+
 API_BASE_URL = "http://127.0.0.1:8000/api"
 REQUEST_TIMEOUT = 60
+MAX_FILE_SIZE = 20 * 1024 * 1024
+
 
 st.set_page_config(
     page_title="AI Business Analytics",
@@ -54,6 +57,39 @@ def render_answer(answer):
     st.markdown(answer.replace("$", r"\$"))
 
 
+def upload_file(endpoint, uploaded_file, content_type, timeout=300):
+    """Send an uploaded file to the backend."""
+
+    response = requests.post(
+        f"{API_BASE_URL}/upload/{endpoint}",
+        files={
+            "file": (
+                uploaded_file.name,
+                uploaded_file.getvalue(),
+                content_type
+            )
+        },
+        timeout=timeout
+    )
+
+    response.raise_for_status()
+    return response.json()
+
+
+def show_upload_error(error):
+    """Display backend upload errors."""
+
+    try:
+        detail = error.response.json().get(
+            "detail",
+            "Upload failed."
+        )
+    except (ValueError, AttributeError):
+        detail = "Upload failed."
+
+    st.error(f"Upload failed: {detail}")
+
+
 # --------------------------------------------------
 # SESSION STATE
 # --------------------------------------------------
@@ -74,7 +110,7 @@ with st.sidebar:
 
     page = st.radio(
         "Navigation",
-        ["Dashboard", "AI Assistant"]
+        ["Dashboard", "AI Assistant", "Document Upload"]
     )
 
     st.divider()
@@ -385,3 +421,142 @@ elif page == "AI Assistant":
                         "role": "assistant",
                         "content": error_message
                     })
+
+
+# --------------------------------------------------
+# DOCUMENT UPLOAD
+# --------------------------------------------------
+
+elif page == "Document Upload":
+
+    st.title("Data and Document Upload")
+
+    st.caption(
+        "Upload business reports and datasets "
+        "to make them available to the AI platform."
+    )
+
+    # --------------------------------------------------
+    # PDF UPLOAD
+    # --------------------------------------------------
+
+    st.subheader("Upload PDF")
+
+    st.caption(
+        "PDF documents are processed into searchable text chunks "
+        "with embeddings."
+    )
+
+    uploaded_pdf = st.file_uploader(
+        "Choose a PDF document",
+        type=["pdf"],
+        accept_multiple_files=False,
+        key="pdf_uploader"
+    )
+
+    if uploaded_pdf is not None:
+
+        st.info(
+            f"Selected file: {uploaded_pdf.name} "
+            f"({uploaded_pdf.size / (1024 * 1024):.2f} MB)"
+        )
+
+        if uploaded_pdf.size > MAX_FILE_SIZE:
+            st.error("File size cannot exceed 20 MB.")
+
+        elif st.button("Upload and Process PDF", type="primary"):
+
+            try:
+                with st.spinner(
+                    "Extracting text and generating embeddings..."
+                ):
+                    result = upload_file(
+                        endpoint="pdf",
+                        uploaded_file=uploaded_pdf,
+                        content_type="application/pdf"
+                    )
+
+                data = result["data"]
+
+                st.success(result["message"])
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric("Document ID", data["document_id"])
+                col2.metric("Total Pages", data["total_pages"])
+                col3.metric("Total Chunks", data["total_chunks"])
+
+                st.write(f"**Filename:** {data['filename']}")
+
+            except requests.exceptions.HTTPError as error:
+                show_upload_error(error)
+
+            except requests.exceptions.RequestException as error:
+                st.error(f"Backend connection failed: {error}")
+
+    st.divider()
+
+    # --------------------------------------------------
+    # CSV UPLOAD
+    # --------------------------------------------------
+
+    st.subheader("Upload CSV Dataset")
+
+    st.caption(
+        "CSV datasets are stored in separate PostgreSQL tables. "
+        "The existing sales table is not modified."
+    )
+
+    uploaded_csv = st.file_uploader(
+        "Choose a CSV dataset",
+        type=["csv"],
+        accept_multiple_files=False,
+        key="csv_uploader"
+    )
+
+    if uploaded_csv is not None:
+
+        st.info(
+            f"Selected file: {uploaded_csv.name} "
+            f"({uploaded_csv.size / (1024 * 1024):.2f} MB)"
+        )
+
+        if uploaded_csv.size > MAX_FILE_SIZE:
+            st.error("File size cannot exceed 20 MB.")
+
+        elif st.button("Upload CSV Dataset", type="primary"):
+
+            try:
+                with st.spinner(
+                    "Validating CSV and storing dataset in PostgreSQL..."
+                ):
+                    result = upload_file(
+                        endpoint="csv",
+                        uploaded_file=uploaded_csv,
+                        content_type="text/csv"
+                    )
+
+                data = result["data"]
+
+                if data.get("duplicate"):
+                    st.warning("This dataset already exists. Existing dataset returned.")
+                else:
+                    st.success(result["message"])
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric("Dataset ID", data["dataset_id"])
+                col2.metric("Total Rows", f"{data['total_rows']:,}")
+                col3.metric("Total Columns", data["total_columns"])
+
+                st.write(f"**Filename:** {data['filename']}")
+                st.write(f"**Database table:** `{data['table_name']}`")
+
+                with st.expander("Dataset column mapping"):
+                    st.json(data["columns"])
+
+            except requests.exceptions.HTTPError as error:
+                show_upload_error(error)
+
+            except requests.exceptions.RequestException as error:
+                st.error(f"Backend connection failed: {error}")
