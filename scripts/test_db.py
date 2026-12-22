@@ -1,14 +1,13 @@
+import sys
+from pathlib import Path
 
-import os
-import psycopg
-from dotenv import load_dotenv
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-load_dotenv()
+from backend.services.database_service import get_db_connection
 
-DATABASE_URL = os.getenv("DATABASE_URL")
 
 try:
-    with psycopg.connect(DATABASE_URL) as conn:
+    with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT version(), current_database()")
             version, database = cur.fetchone()

@@ -97,6 +97,9 @@ def show_upload_error(error):
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+if "business_insights" not in st.session_state:
+    st.session_state.business_insights = None
+
 
 # --------------------------------------------------
 # SIDEBAR
@@ -160,6 +163,41 @@ if page == "Dashboard":
     col2.metric("Total Profit", format_currency(total_profit))
     col3.metric("Total Orders", f"{total_orders:,}")
     col4.metric("Units Sold", f"{total_quantity:,}")
+
+    st.divider()
+
+    # AI BUSINESS INSIGHTS
+
+    st.subheader("AI-Generated Business Insights")
+
+    if st.button("Generate Business Insights", type="primary"):
+
+        try:
+            with st.spinner("Analyzing business data with Gemini..."):
+
+                response = requests.get(
+                    f"{API_BASE_URL}/analytics/insights",
+                    timeout=120
+                )
+
+                response.raise_for_status()
+
+                result = response.json()
+
+                st.session_state.business_insights = result.get(
+                    "insights",
+                    "No insights returned."
+                )
+
+        except requests.exceptions.RequestException as error:
+            st.error(f"Could not generate business insights: {error}")
+
+    if st.session_state.business_insights:
+        render_answer(st.session_state.business_insights)
+    else:
+        st.info(
+            "Click the button to generate AI-powered business insights."
+        )
 
     st.divider()
 
@@ -237,7 +275,7 @@ if page == "Dashboard":
 
     st.divider()
 
-        # ANOMALY DETECTION
+    # ANOMALY DETECTION
 
     st.subheader("Detected Business Anomalies")
 
@@ -274,7 +312,7 @@ if page == "Dashboard":
         st.info("Anomaly data unavailable.")
 
     st.divider()
-    
+
     # SUBCATEGORY PROFITABILITY
 
     st.subheader("Subcategory Profitability")
@@ -578,7 +616,9 @@ elif page == "Document Upload":
                 data = result["data"]
 
                 if data.get("duplicate"):
-                    st.warning("This dataset already exists. Existing dataset returned.")
+                    st.warning(
+                        "This dataset already exists. Existing dataset returned."
+                    )
                 else:
                     st.success(result["message"])
 
