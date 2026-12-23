@@ -1,8 +1,5 @@
-
 import pymupdf
-
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-
 from backend.services.database_service import get_db_connection
 from backend.services.embedding_service import generate_embedding
 

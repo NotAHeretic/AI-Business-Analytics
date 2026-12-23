@@ -1,14 +1,10 @@
-
 import io
 import re
 import uuid
 import hashlib
-
 import pandas as pd
-
 from psycopg import sql
 from psycopg.types.json import Jsonb
-
 from backend.services.database_service import get_db_connection
 
 

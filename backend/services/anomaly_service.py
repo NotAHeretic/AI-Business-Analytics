@@ -1,5 +1,4 @@
 import numpy as np
-
 from backend.services.analytics_service import get_monthly_sales
 
 

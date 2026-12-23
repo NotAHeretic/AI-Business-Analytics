@@ -1,6 +1,4 @@
-
 import re
-
 from backend.rag.retriever import search_documents
 from backend.services.gemini_service import generate_response
 

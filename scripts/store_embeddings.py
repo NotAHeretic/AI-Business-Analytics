@@ -1,8 +1,6 @@
-
 import json
 import os
 from pathlib import Path
-
 import psycopg
 from dotenv import load_dotenv
 from pgvector.psycopg import register_vector

@@ -1,4 +1,3 @@
-
 from backend.agents.sql_agent import validate_sql
 
 queries = [

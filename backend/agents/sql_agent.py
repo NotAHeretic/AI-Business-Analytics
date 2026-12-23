@@ -1,11 +1,8 @@
-
 import re
 from datetime import date, datetime
 from decimal import Decimal
-
 import sqlglot
 from sqlglot import exp
-
 from backend.services.database_service import get_db_connection
 from backend.services.gemini_service import generate_response
 

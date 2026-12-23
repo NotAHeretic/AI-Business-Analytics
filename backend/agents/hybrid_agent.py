@@ -1,4 +1,3 @@
-
 from backend.agents.sql_agent import sql_agent
 from backend.agents.rag_agent import rag_agent
 from backend.rag.answer_generator import validate_citations

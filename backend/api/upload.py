@@ -1,8 +1,5 @@
-
 import logging
-
 from fastapi import APIRouter, UploadFile, File, HTTPException
-
 from backend.services.document_service import process_pdf
 from backend.services.csv_service import process_csv
 
