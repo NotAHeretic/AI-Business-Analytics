@@ -1,13 +1,9 @@
+
 import sys
 import os
 import importlib.util
-import importlib.metadata
 import configparser
 from pathlib import Path
-
-# --------------------------------------------------
-# PROJECT CONFIGURATION
-# --------------------------------------------------
 
 ROOT = Path(__file__).resolve().parent.parent
 VENV_PATH = ROOT / ".venv"
@@ -20,12 +16,6 @@ pending = 0
 def check(name, status, message):
     global passed, failed, pending
 
-    symbols = {
-        "PASS": "[PASS]",
-        "FAIL": "[FAIL]",
-        "PENDING": "[PENDING]"
-    }
-
     if status == "PASS":
         passed += 1
     elif status == "FAIL":
@@ -33,52 +23,42 @@ def check(name, status, message):
     else:
         pending += 1
 
-    print(f"{symbols[status]} {name}: {message}")
+    print(f"[{status}] {name}: {message}")
 
 
 def section(title):
     print(f"\n[{title}]")
 
 
-# --------------------------------------------------
-# HEADER
-# --------------------------------------------------
-
 print("\n" + "=" * 65)
 print("          INSIGHTIQ PROJECT ENVIRONMENT CHECK")
 print("=" * 65)
 
 
-# --------------------------------------------------
-# 1. PYTHON ENVIRONMENT
-# --------------------------------------------------
-
-section("1] PYTHON ENVIRONMENT")
+# 1. Python environment
+section("1. PYTHON ENVIRONMENT")
 
 check(
-    "Virtual environment exists",
+    "Virtual environment",
     "PASS" if VENV_PATH.is_dir() else "FAIL",
     str(VENV_PATH)
 )
 
-current_prefix = Path(sys.prefix).resolve()
+active_prefix = Path(sys.prefix).resolve()
 expected_prefix = VENV_PATH.resolve()
 
 check(
-    "Python running inside project venv",
-    "PASS" if current_prefix == expected_prefix else "FAIL",
-    f"Active prefix: {current_prefix}"
+    "Active project venv",
+    "PASS" if active_prefix == expected_prefix else "FAIL",
+    str(active_prefix)
 )
 
-print(f"Python version: {sys.version.split()[0]}")
-print(f"Python executable: {sys.executable}")
+print("Python version:", sys.version.split()[0])
+print("Python executable:", sys.executable)
 
 
-# --------------------------------------------------
-# 2. VIRTUAL ENVIRONMENT ISOLATION
-# --------------------------------------------------
-
-section("2] ENVIRONMENT ISOLATION")
+# 2. Environment isolation
+section("2. ENVIRONMENT ISOLATION")
 
 config_file = VENV_PATH / "pyvenv.cfg"
 
@@ -86,30 +66,19 @@ if config_file.is_file():
     config = configparser.ConfigParser()
     config.read_string("[venv]\n" + config_file.read_text())
 
-    isolated = config.getboolean(
+    includes_system = config.getboolean(
         "venv",
         "include-system-site-packages",
-        fallback=True
+        fallback=False
     )
 
     check(
-        "System packages isolation",
-        "PASS" if not isolated else "FAIL",
-        f"include-system-site-packages = {str(isolated).lower()}"
+        "System site packages",
+        "FAIL" if includes_system else "PASS",
+        f"include-system-site-packages = {str(includes_system).lower()}"
     )
 else:
-    check(
-        "Virtual environment configuration",
-        "FAIL",
-        "pyvenv.cfg missing"
-    )
-
-
-# --------------------------------------------------
-# 3. ROS PACKAGE LEAKAGE
-# --------------------------------------------------
-
-section("3] ROS PACKAGE LEAKAGE")
+    check("pyvenv.cfg", "FAIL", "Configuration missing")
 
 pythonpath = os.environ.get("PYTHONPATH", "")
 
@@ -119,45 +88,9 @@ check(
     pythonpath if pythonpath else "Not configured"
 )
 
-ros_paths = [
-    path for path in sys.path
-    if "/opt/ros/" in path or "/ros2_ws/" in path
-]
 
-check(
-    "ROS paths in Python search path",
-    "FAIL" if ros_paths else "PASS",
-    ", ".join(ros_paths) if ros_paths else "None detected"
-)
-
-ros_packages = {
-    "rclpy",
-    "nav2-msgs",
-    "nav2-common",
-    "turtlebot3-msgs",
-    "ros-gz-bridge"
-}
-
-installed = {
-    dist.metadata["Name"].lower().replace("_", "-")
-    for dist in importlib.metadata.distributions()
-    if dist.metadata.get("Name")
-}
-
-found_ros = sorted(ros_packages.intersection(installed))
-
-check(
-    "ROS distributions visible to pip",
-    "FAIL" if found_ros else "PASS",
-    ", ".join(found_ros) if found_ros else "None detected"
-)
-
-
-# --------------------------------------------------
-# 4. PROJECT STRUCTURE
-# --------------------------------------------------
-
-section("4] PROJECT STRUCTURE")
+# 3. Project structure
+section("3. PROJECT STRUCTURE")
 
 required_directories = [
     "backend",
@@ -168,8 +101,8 @@ required_directories = [
     "backend/services",
     "frontend",
     "data",
-    "tests",
-    "scripts"
+    "scripts",
+    "tests"
 ]
 
 for directory in required_directories:
@@ -178,15 +111,12 @@ for directory in required_directories:
     check(
         directory,
         "PASS" if exists else "FAIL",
-        "Directory exists" if exists else "Directory missing"
+        "Exists" if exists else "Missing"
     )
 
 
-# --------------------------------------------------
-# 5. PYTHON PACKAGE FILES
-# --------------------------------------------------
-
-section("5] PYTHON PACKAGE FILES")
+# 4. Python package files
+section("4. PYTHON PACKAGE FILES")
 
 package_files = [
     "backend/__init__.py",
@@ -203,34 +133,31 @@ for file in package_files:
     check(
         file,
         "PASS" if exists else "FAIL",
-        "File exists" if exists else "File missing"
+        "Exists" if exists else "Missing"
     )
 
 
-# --------------------------------------------------
-# 6. PYTHON DEPENDENCIES
-# --------------------------------------------------
-
-section("6] PYTHON DEPENDENCIES")
+# 5. Dependencies
+section("5. PYTHON DEPENDENCIES")
 
 required_modules = [
     "fastapi",
     "uvicorn",
-    "langchain",
-    "langchain_openai",
-    "langchain_text_splitters",
-    "langgraph",
-    "openai",
-    "sqlalchemy",
+    "multipart",
     "psycopg",
     "pgvector",
-    "pymupdf",
+    "sqlglot",
+    "google.genai",
+    "sentence_transformers",
+    "langgraph",
+    "langchain_text_splitters",
+    "fitz",
     "pandas",
     "numpy",
-    "sklearn",
     "redis",
     "streamlit",
     "plotly",
+    "requests",
     "dotenv",
     "pytest"
 ]
@@ -244,71 +171,76 @@ for module in required_modules:
     check(
         module,
         "PASS" if available else "FAIL",
-        "Installed" if available else "Not installed"
+        "Available" if available else "Not installed"
     )
 
 
-# --------------------------------------------------
-# 7. CONFIGURATION FILES
-# --------------------------------------------------
+# 6. Configuration files
+section("6. CONFIGURATION FILES")
 
-section("7] CONFIGURATION FILES")
-
-config_files = [
-    "requirements.txt",
-    ".env",
-    ".env.example",
-    ".gitignore"
-]
-
-for file in config_files:
+for file in ["requirements.txt", ".env", ".gitignore"]:
     exists = (ROOT / file).is_file()
 
     check(
         file,
-        "PASS" if exists else "PENDING",
-        "File exists" if exists else "Not created yet"
+        "PASS" if exists else "FAIL",
+        "Exists" if exists else "Missing"
     )
 
 
-# --------------------------------------------------
-# 8. FASTAPI APPLICATION
-# --------------------------------------------------
-
-section("8] FASTAPI APPLICATION")
+# 7. FastAPI application
+section("7. FASTAPI APPLICATION")
 
 main_file = ROOT / "backend" / "main.py"
 
 if main_file.is_file():
-
-    check(
-        "backend/main.py",
-        "PASS",
-        "File exists"
-    )
-
     try:
         sys.path.insert(0, str(ROOT))
 
         from backend.main import app
 
         check(
-            "FastAPI application import",
+            "FastAPI import",
             "PASS",
             f"Application: {app.title}"
         )
 
-        routes = [
-            route.path
-            for route in app.routes
-            if hasattr(route, "path")
+        routes = app.openapi()["paths"]
+
+        expected_routes = [
+            "/api/chat",
+            "/api/analytics/summary",
+            "/api/analytics/category",
+            "/api/analytics/region",
+            "/api/analytics/monthly",
+            "/api/analytics/subcategory",
+            "/api/analytics/top-products",
+            "/api/analytics/worst-products",
+            "/api/analytics/anomalies",
+            "/api/analytics/insights",
+            "/api/analytics/cache-status",
+            "/api/upload/pdf",
+            "/api/upload/csv",
+            "/",
+            "/health"
         ]
 
-        print("Available routes:", routes)
+        missing_routes = [
+            route for route in expected_routes
+            if route not in routes
+        ]
+
+        check(
+            "API route registration",
+            "PASS" if not missing_routes else "FAIL",
+            f"{len(routes)} routes registered"
+            if not missing_routes
+            else f"Missing routes: {missing_routes}"
+        )
 
     except Exception as error:
         check(
-            "FastAPI application import",
+            "FastAPI application",
             "FAIL",
             str(error)
         )
@@ -316,45 +248,56 @@ if main_file.is_file():
 else:
     check(
         "FastAPI application",
-        "PENDING",
-        "backend/main.py not created yet"
+        "FAIL",
+        "backend/main.py missing"
     )
 
 
-# --------------------------------------------------
-# 9. GIT CONFIGURATION
-# --------------------------------------------------
-
-section("9] GIT CONFIGURATION")
+# 8. Git configuration
+section("8. GIT CONFIGURATION")
 
 git_dir = ROOT / ".git"
 
 check(
     "Git repository",
-    "PASS" if git_dir.is_dir() else "PENDING",
+    "PASS" if git_dir.is_dir() else "FAIL",
     "Initialized" if git_dir.is_dir() else "Not initialized"
 )
 
 
-# --------------------------------------------------
-# 10. VERIFICATION SUMMARY
-# --------------------------------------------------
+# 9. Automated tests
+section("9. AUTOMATED TESTS")
 
+test_files = list((ROOT / "tests").rglob("test_*.py"))
+
+if test_files:
+    check(
+        "Test files",
+        "PASS",
+        f"{len(test_files)} test file(s) found"
+    )
+else:
+    check(
+        "Test files",
+        "PENDING",
+        "No automated test files found"
+    )
+
+
+# 10. Verification summary
 print("\n" + "=" * 65)
 print("                  VERIFICATION SUMMARY")
 print("=" * 65)
 
-print(f"PASSED   : {passed}")
-print(f"FAILED   : {failed}")
-print(f"PENDING  : {pending}")
+print(f"PASSED  : {passed}")
+print(f"FAILED  : {failed}")
+print(f"PENDING : {pending}")
 
-print("-" * 65)
-
-if failed == 0 and pending == 0:
-    print("RESULT: ALL CHECKS PASSED")
-elif failed > 0:
-    print("RESULT: ISSUES FOUND — REVIEW FAILED CHECKS")
+if failed:
+    print("RESULT: ISSUES FOUND")
+elif pending:
+    print("RESULT: ENVIRONMENT CHECKED — TASKS PENDING")
 else:
-    print("RESULT: ENVIRONMENT OK — SOME TASKS PENDING")
+    print("RESULT: ALL CHECKS PASSED")
 
 print("=" * 65)

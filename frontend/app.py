@@ -1,10 +1,16 @@
+import os
 import requests
 import streamlit as st
 import plotly.express as px
 import pandas as pd
 
 
-API_BASE_URL = "http://127.0.0.1:8000/api"
+BACKEND_URL = os.getenv(
+    "BACKEND_URL",
+    "http://127.0.0.1:8000"
+).rstrip("/")
+
+API_BASE_URL = f"{BACKEND_URL}/api"
 REQUEST_TIMEOUT = 60
 MAX_FILE_SIZE = 20 * 1024 * 1024
 
